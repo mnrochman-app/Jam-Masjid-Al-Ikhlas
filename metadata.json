@@ -1,0 +1,6 @@
+{
+  "name": "Masjid Al Ikhlas — Display Waktu Sholat",
+  "description": "Aplikasi Jam Waktu Sholat & Informasi Digital Masjid Al Ikhlas Taman Alamanda, Tambun Utara, Bekasi dengan arsitektur Dual-Mode (Android TV 16:9 & Mobile Remote Control).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

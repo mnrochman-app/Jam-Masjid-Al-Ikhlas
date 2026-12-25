@@ -1,0 +1,221 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerified() && request.auth.token.email == 'mnrochman@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isSafeMapSize(m, maxKeys) {
+      return m is map && m.size() <= maxKeys;
+    }
+
+    function isValidIdentity(idMap) {
+      return idMap is map
+        && idMap.keys().hasAll(['name', 'subtitle', 'logoUrl', 'cityLabel', 'contacts'])
+        && idMap.keys().hasOnly(['name', 'subtitle', 'logoUrl', 'cityLabel', 'contacts'])
+        && isStr(idMap.name, 1, 120)
+        && isStr(idMap.subtitle, 0, 240)
+        && isStr(idMap.logoUrl, 0, 2048)
+        && isStr(idMap.cityLabel, 0, 80)
+        && idMap.contacts is list
+        && idMap.contacts.size() <= 15
+        && (idMap.contacts.size() == 0 || (
+          idMap.contacts[0] is map
+          && idMap.contacts[0].keys().hasAll(['id', 'name', 'phone'])
+          && idMap.contacts[0].keys().hasOnly(['id', 'name', 'phone'])
+          && isStr(idMap.contacts[0].id, 1, 64)
+          && isStr(idMap.contacts[0].name, 0, 100)
+          && isStr(idMap.contacts[0].phone, 0, 40)
+        ));
+    }
+
+    function isValidDisplaySettings(d) {
+      return d is map
+        && d.keys().hasAll([
+          'themeId', 'layoutId', 'slideDurationSeconds', 'tickerSpeed',
+          'antiBurnIn', 'autoDimNight', 'dimStartTime', 'dimEndTime',
+          'manualDimOverride', 'soundEnabled', 'showQrPairing', 'wakeLockEnabled'
+        ])
+        && d.keys().hasOnly([
+          'themeId', 'layoutId', 'slideDurationSeconds', 'tickerSpeed',
+          'antiBurnIn', 'autoDimNight', 'dimStartTime', 'dimEndTime',
+          'manualDimOverride', 'soundEnabled', 'showQrPairing', 'wakeLockEnabled'
+        ])
+        && d.themeId in ['bright-emerald', 'emerald-gold', 'midnight-sapphire', 'warm-charcoal']
+        && d.layoutId in ['syiarhub-split', 'side-panel', 'bottom-bar']
+        && d.slideDurationSeconds is number && d.slideDurationSeconds >= 5 && d.slideDurationSeconds <= 60
+        && d.tickerSpeed in ['slow', 'medium', 'fast']
+        && d.antiBurnIn is bool
+        && d.autoDimNight is bool
+        && isStr(d.dimStartTime, 4, 8)
+        && isStr(d.dimEndTime, 4, 8)
+        && d.manualDimOverride is bool
+        && d.soundEnabled is bool
+        && d.showQrPairing is bool
+        && d.wakeLockEnabled is bool;
+    }
+
+    function isValidOverride(ov) {
+      return ov is map
+        && ov.keys().hasAll(['mode', 'prayerKey', 'triggeredAt', 'emergencyTitle', 'emergencyMessage'])
+        && ov.keys().hasOnly(['mode', 'prayerKey', 'triggeredAt', 'emergencyTitle', 'emergencyMessage'])
+        && ov.mode in ['auto', 'normal', 'adzan', 'iqamah', 'sholat', 'emergency']
+        && ov.prayerKey in ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']
+        && ov.triggeredAt is number
+        && isStr(ov.emergencyTitle, 0, 140)
+        && isStr(ov.emergencyMessage, 0, 600);
+    }
+
+    function isValidSlides(slides) {
+      return slides is list
+        && slides.size() <= 30
+        && (slides.size() == 0 || (
+          slides[0] is map
+          && slides[0].keys().hasAll(['id', 'type', 'title', 'active', 'order'])
+          && isStr(slides[0].id, 1, 80)
+          && slides[0].type in ['poster', 'kajian', 'finance', 'donation', 'friday-officers', 'quote', 'youtube']
+          && isStr(slides[0].title, 1, 180)
+          && slides[0].active is bool
+          && slides[0].order is number
+        ));
+    }
+
+    function isValidTicker(ticker) {
+      return ticker is list
+        && ticker.size() <= 30
+        && (ticker.size() == 0 || (
+          ticker[0] is map
+          && ticker[0].keys().hasAll(['id', 'text', 'active', 'priority'])
+          && ticker[0].keys().hasOnly(['id', 'text', 'active', 'priority'])
+          && isStr(ticker[0].id, 1, 80)
+          && isStr(ticker[0].text, 0, 500)
+          && ticker[0].active is bool
+          && ticker[0].priority in ['normal', 'urgent']
+        ));
+    }
+
+    function isValidDisplayConfig(data) {
+      return data is map
+        && data.keys().hasAll([
+          'schemaVersion', 'updatedAt', 'updatedByUid', 'identity',
+          'coordinates', 'offsets', 'durations', 'hijri',
+          'islamicEvents', 'fridayOfficers', 'display', 'override',
+          'slides', 'ticker'
+        ])
+        && data.keys().hasOnly([
+          'schemaVersion', 'updatedAt', 'updatedByUid', 'identity',
+          'coordinates', 'offsets', 'durations', 'hijri',
+          'islamicEvents', 'fridayOfficers', 'display', 'override',
+          'slides', 'ticker'
+        ])
+        && data.schemaVersion is number && data.schemaVersion >= 1 && data.schemaVersion <= 20
+        && data.updatedAt == request.time
+        && isValidId(data.updatedByUid)
+        && data.updatedByUid == request.auth.uid
+        && isValidIdentity(data.identity)
+        && isSafeMapSize(data.coordinates, 10)
+        && isSafeMapSize(data.offsets, 12)
+        && isSafeMapSize(data.durations, 8)
+        && isSafeMapSize(data.hijri, 5)
+        && isSafeMapSize(data.islamicEvents, 5)
+        && isSafeMapSize(data.fridayOfficers, 8)
+        && isValidDisplaySettings(data.display)
+        && isValidOverride(data.override)
+        && isValidSlides(data.slides)
+        && isValidTicker(data.ticker);
+    }
+
+    function isValidAdminMember(data, adminUid) {
+      return data is map
+        && data.keys().hasAll(['uid', 'name', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == adminUid
+        && isStr(data.name, 1, 100)
+        && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // 3. Startup connectivity probe doc (read-only single doc, contains no data)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // 4. Public Mosque Display Configuration (read live by Android TV, write only by verified DKM admin)
+    match /displays/{displayId} {
+      allow get: if isValidId(displayId);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(displayId)
+        && isValidDisplayConfig(incoming())
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(displayId)
+        && isValidDisplayConfig(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schemaVersion', 'updatedAt', 'updatedByUid', 'identity',
+          'coordinates', 'offsets', 'durations', 'hijri',
+          'islamicEvents', 'fridayOfficers', 'display', 'override',
+          'slides', 'ticker'
+        ]);
+      allow delete: if false;
+    }
+
+    // 5. Authorized DKM Admin Allowlist (strictly isolated, no self-escalation)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(adminUid)
+        && isValidAdminMember(incoming(), adminUid)
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(adminUid)
+        && isValidAdminMember(incoming(), adminUid)
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+  }
+}

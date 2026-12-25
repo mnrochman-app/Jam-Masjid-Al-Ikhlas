@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "DisplayConfig": {
+      "title": "DisplayConfig",
+      "description": "Public digital signage configuration for a mosque TV display (no PINs or private secrets).",
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "description": "Schema version integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (request.time)"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the admin who saved the configuration"
+        },
+        "identity": {
+          "type": "object",
+          "description": "Public mosque name, subtitle, logo URL, city label, and bounded DKM contact list"
+        },
+        "coordinates": {
+          "type": "object",
+          "description": "Offline Kemenag RI prayer time coordinates and angles"
+        },
+        "offsets": {
+          "type": "object",
+          "description": "Per-prayer minute adjustments and global ihtiyat"
+        },
+        "durations": {
+          "type": "object",
+          "description": "Pre-adzan, adzan, sholat, and iqamah durations"
+        },
+        "hijri": {
+          "type": "object",
+          "description": "Hijri adjustment days and Maghrib rollover setting"
+        },
+        "islamicEvents": {
+          "type": "object",
+          "description": "Optional Islamic event countdown settings"
+        },
+        "fridayOfficers": {
+          "type": "object",
+          "description": "Weekly Friday prayer officers"
+        },
+        "display": {
+          "type": "object",
+          "description": "Theme, layout, slide duration, ticker speed, and 24/7 screen protection settings"
+        },
+        "override": {
+          "type": "object",
+          "description": "Remote TV display mode override and emergency broadcast banner"
+        },
+        "slides": {
+          "type": "array",
+          "description": "Bounded list of TV info slides (max 30 items)"
+        },
+        "ticker": {
+          "type": "array",
+          "description": "Bounded list of running ticker items (max 30 items)"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "updatedAt",
+        "updatedByUid",
+        "identity",
+        "coordinates",
+        "offsets",
+        "durations",
+        "hijri",
+        "islamicEvents",
+        "fridayOfficers",
+        "display",
+        "override",
+        "slides",
+        "ticker"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized mosque administrator allowed to push live updates to the TV display.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the authorized admin"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the pengurus"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Role strictly restricted to admin"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification"
+        }
+      },
+      "required": ["uid", "name", "role", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/displays/{displayId}": {
+      "schema": {
+        "$ref": "#/entities/DisplayConfig"
+      },
+      "description": "Single public display document read live by Android TV clients and written only by verified DKM admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminMember"
+      },
+      "description": "Allowlist of authorized DKM admin UIDs (isolated from public display config)."
+    }
+  }
+}
