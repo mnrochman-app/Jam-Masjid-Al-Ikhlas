@@ -3,11 +3,14 @@ import { ADZAN_DOME_IMAGE } from '../../data/defaultConfig';
 import type { TVThemePalette } from '../../data/themes';
 import type { OverrideState, ResolvedDisplayState } from '../../types/mosque';
 import { getObligatoryPrayerLabel } from '../../utils/prayerTimes';
+import { AnalogClock } from './AnalogClock';
 import { IslamicPatternBg } from './IslamicPatternBg';
 
 interface TVStateOverlaysProps {
   resolvedState: ResolvedDisplayState;
   clockHHMMSS: string;
+  fullDate: string;
+  hijriDate: string;
   mosqueName: string;
   isFriday: boolean;
   override: OverrideState;
@@ -17,6 +20,8 @@ interface TVStateOverlaysProps {
 export function TVStateOverlays({
   resolvedState,
   clockHHMMSS,
+  fullDate,
+  hijriDate,
   mosqueName,
   isFriday,
   override,
@@ -27,24 +32,38 @@ export function TVStateOverlays({
 
   const prayerLabel = getObligatoryPrayerLabel(activePrayerKey, isFriday);
 
-  // Mode Sholat (Layar Tenang): hitam pekat sangat redup menjaga kekhusyukan
+  // Mode Sholat (Pelaksanaan Sholat setelah Iqamah): jam analog lengkap + hari & tanggal, redup khusyuk
   if (mode === 'sholat') {
     return (
       <div
-        className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#020403] px-8 text-center"
+        className="fixed inset-0 z-40 flex flex-col items-center justify-center overflow-hidden px-6 py-6 text-center"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 42%, #0B1B16 0%, #050B09 58%, #020403 100%)',
+        }}
         role="status"
         aria-live="polite"
+        data-testid="tv-sholat-overlay"
       >
-        <div className="text-6xl font-light tracking-wider text-white/30 tabular-nums lg:text-8xl">
-          {clockHHMMSS}
-        </div>
-        <div className="mt-10 flex items-center gap-3 text-lg font-medium text-white/35 lg:text-2xl">
-          <VolumeX className="h-6 w-6 shrink-0" aria-hidden="true" />
-          <span>Mohon Nonaktifkan Nada Dering HP</span>
-        </div>
-        <p className="mt-3 text-sm text-white/20 lg:text-base">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-amber-300/65 lg:text-sm">
           Sholat {prayerLabel} · {mosqueName}
         </p>
+
+        <AnalogClock clockHHMMSS={clockHHMMSS} />
+
+        <div className="mt-5 flex flex-col items-center" data-testid="sholat-date">
+          <div className="text-2xl font-semibold leading-tight tracking-tight text-slate-100/88 lg:text-3xl">
+            {fullDate}
+          </div>
+          <div className="mt-1.5 text-base font-medium leading-tight text-amber-300/75 lg:text-xl">
+            {hijriDate}
+          </div>
+        </div>
+
+        <div className="mt-5 flex items-center gap-2.5 text-sm font-medium text-emerald-100/50 lg:text-base">
+          <VolumeX className="h-4 w-4 shrink-0 lg:h-5 lg:w-5" aria-hidden="true" />
+          <span>Mohon Nonaktifkan Nada Dering HP</span>
+        </div>
       </div>
     );
   }

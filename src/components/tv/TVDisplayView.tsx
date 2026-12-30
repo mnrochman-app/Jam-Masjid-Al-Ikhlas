@@ -584,6 +584,8 @@ export function TVDisplayView({ config, syncStatus, onOpenAdmin }: TVDisplayView
       <TVStateOverlays
         resolvedState={resolvedState}
         clockHHMMSS={dateInfo.clockHHMMSS}
+        fullDate={dateInfo.fullDate}
+        hijriDate={hijriInfo.formatted}
         mosqueName={config.identity.name}
         isFriday={dateInfo.isFriday}
         override={config.override}
