@@ -207,29 +207,29 @@ export function InfoSlider({
                 </p>
               </div>
 
-              <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-3">
-                <div className="border-b pb-4 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5" style={{ borderColor: theme.surfaceBorder }}>
+              <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="border-b pb-4 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-4" style={{ borderColor: theme.surfaceBorder }}>
                   <div className="text-sm lg:text-base" style={{ color: theme.textMuted }}>
                     Saldo Awal
                   </div>
-                  <div className="mt-2 text-2xl font-bold tabular-nums lg:text-3xl" style={{ color: theme.textPrimary }}>
+                  <div className="mt-2 whitespace-nowrap text-xl font-bold tabular-nums lg:text-[1.45rem] xl:text-[1.7rem]" style={{ color: theme.textPrimary }}>
                     {formatRupiah(activeSlide.openingBalance)}
                   </div>
                 </div>
-                <div className="border-b pb-4 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5" style={{ borderColor: theme.surfaceBorder }}>
+                <div className="border-b pb-4 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-4" style={{ borderColor: theme.surfaceBorder }}>
                   <div className="text-sm lg:text-base" style={{ color: incomeLabel }}>
                     Pemasukan
                   </div>
-                  <div className="mt-2 text-2xl font-bold tabular-nums lg:text-3xl" style={{ color: incomeVal }}>
-                    + {formatRupiah(activeSlide.income)}
+                  <div className="mt-2 whitespace-nowrap text-xl font-bold tabular-nums lg:text-[1.45rem] xl:text-[1.7rem]" style={{ color: incomeVal }}>
+                    +{formatRupiah(activeSlide.income)}
                   </div>
                 </div>
                 <div>
                   <div className="text-sm lg:text-base" style={{ color: expenseLabel }}>
                     Pengeluaran
                   </div>
-                  <div className="mt-2 text-2xl font-bold tabular-nums lg:text-3xl" style={{ color: expenseVal }}>
-                    - {formatRupiah(activeSlide.expense)}
+                  <div className="mt-2 whitespace-nowrap text-xl font-bold tabular-nums lg:text-[1.45rem] xl:text-[1.7rem]" style={{ color: expenseVal }}>
+                    -{formatRupiah(activeSlide.expense)}
                   </div>
                 </div>
               </div>

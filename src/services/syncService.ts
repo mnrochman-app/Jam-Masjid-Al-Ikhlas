@@ -11,6 +11,7 @@ import { DEFAULT_MOSQUE_CONFIG } from '../data/defaultConfig';
 import type { MosqueConfig, SyncConfig, SyncStatus } from '../types/mosque';
 import { mergeWithDefaultConfig } from '../utils/configMerge';
 import { buildFirestoreDisplayPayload } from '../utils/firestoreSanitize';
+import { safeClone } from '../utils/formatters';
 import {
   DEFAULT_DISPLAY_ID,
   OperationType,
@@ -154,11 +155,11 @@ class SyncService {
   }
 
   public loadLocal(): MosqueConfig {
-    if (typeof window === 'undefined') return structuredClone(DEFAULT_MOSQUE_CONFIG);
+    if (typeof window === 'undefined') return safeClone(DEFAULT_MOSQUE_CONFIG);
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) {
-        const seed = { ...structuredClone(DEFAULT_MOSQUE_CONFIG), updatedAt: Date.now() };
+        const seed = { ...safeClone(DEFAULT_MOSQUE_CONFIG), updatedAt: Date.now() };
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
         this.updateStatus({
           provider: seed.sync.provider,
@@ -177,7 +178,7 @@ class SyncService {
       });
       return merged;
     } catch {
-      return structuredClone(DEFAULT_MOSQUE_CONFIG);
+      return safeClone(DEFAULT_MOSQUE_CONFIG);
     }
   }
 
@@ -571,7 +572,7 @@ class SyncService {
   }
 
   public resetToDefault(): Promise<MosqueConfig> {
-    return this.save(structuredClone(DEFAULT_MOSQUE_CONFIG));
+    return this.save(safeClone(DEFAULT_MOSQUE_CONFIG));
   }
 }
 

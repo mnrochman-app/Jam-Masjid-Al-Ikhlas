@@ -5,11 +5,18 @@
 
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(safe);
+  try {
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(safe);
+  } catch {
+    const sign = safe < 0 ? '-' : '';
+    const digits = Math.abs(safe).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${sign}Rp ${digits}`;
+  }
 }
 
 export function formatTimeAgoId(timestamp: number | null): string {
@@ -134,4 +141,15 @@ export function downloadJsonFile(filename: string, data: unknown): void {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Pengganti aman untuk `structuredClone` agar kompatibel dengan browser Smart TV lama
+ * (Samsung Tizen, LG webOS, Android TV WebView versi lawas).
+ */
+export function safeClone<T>(value: T): T {
+  if (value === undefined || value === null || typeof value !== 'object') {
+    return value;
+  }
+  return JSON.parse(JSON.stringify(value)) as T;
 }

@@ -1,5 +1,6 @@
 import { DEFAULT_MOSQUE_CONFIG } from '../data/defaultConfig';
 import type { MosqueConfig } from '../types/mosque';
+import { safeClone } from './formatters';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -11,10 +12,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  */
 export function mergeWithDefaultConfig(raw: unknown): MosqueConfig {
   if (!isPlainObject(raw)) {
-    return structuredClone(DEFAULT_MOSQUE_CONFIG);
+    return safeClone(DEFAULT_MOSQUE_CONFIG);
   }
 
-  const base = structuredClone(DEFAULT_MOSQUE_CONFIG);
+  const base = safeClone(DEFAULT_MOSQUE_CONFIG);
   const identity = isPlainObject(raw.identity) ? raw.identity : {};
   const coordinates = isPlainObject(raw.coordinates) ? raw.coordinates : {};
   const offsets = isPlainObject(raw.offsets) ? raw.offsets : {};

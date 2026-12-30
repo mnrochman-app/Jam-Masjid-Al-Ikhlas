@@ -11,7 +11,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { InfoSlide, MosqueConfig, SlideType } from '../../types/mosque';
-import { compressImageFile, formatRupiah, generateId } from '../../utils/formatters';
+import { compressImageFile, formatRupiah, generateId, safeClone } from '../../utils/formatters';
 import { ConfirmModal, SectionCard } from './AdminUiPrimitives';
 
 interface TabSlidesProps {
@@ -149,7 +149,7 @@ export function TabSlides({ config, onUpdate, onNotify }: TabSlidesProps) {
 
   const handleDuplicate = async (slide: InfoSlide) => {
     const clone: InfoSlide = {
-      ...structuredClone(slide),
+      ...safeClone(slide),
       id: generateId('slide'),
       title: `${slide.title} (Salinan)`,
       order: sortedSlides.length,
@@ -297,7 +297,7 @@ export function TabSlides({ config, onUpdate, onNotify }: TabSlidesProps) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setEditing(structuredClone(slide))}
+                    onClick={() => setEditing(safeClone(slide))}
                     aria-label={`Edit ${slide.title}`}
                     className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-white/10 text-slate-200 hover:bg-white/10"
                   >
