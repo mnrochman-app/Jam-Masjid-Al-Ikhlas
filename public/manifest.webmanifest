@@ -1,0 +1,18 @@
+{
+  "name": "Masjid Al Ikhlas — Display Waktu Sholat",
+  "short_name": "Al Ikhlas TV",
+  "description": "Display Digital Signage Waktu Sholat & Informasi Masjid Al Ikhlas, Taman Alamanda, Tambun Utara, Bekasi.",
+  "start_url": "/#/tv",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#041613",
+  "theme_color": "#0B8579",
+  "icons": [
+    {
+      "src": "/assets/images/logo-masjid-al-ikhlas.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

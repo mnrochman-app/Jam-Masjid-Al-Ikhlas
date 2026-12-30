@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Cloud, HardDrive, Settings2, WifiOff } from 'lucide-react';
+import { Cloud, HardDrive, Maximize2, Minimize2, Settings2, WifiOff } from 'lucide-react';
 import { TV_THEMES } from '../../data/themes';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import type { MosqueConfig, SyncStatus, TVDisplayMode } from '../../types/mosque';
@@ -34,6 +34,7 @@ export function TVDisplayView({ config, syncStatus, onOpenAdmin }: TVDisplayView
   const [now, setNow] = useState<Date>(() => new Date());
   const [shiftIdx, setShiftIdx] = useState(0);
   const [showQuickBtn, setShowQuickBtn] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const prevModeRef = useRef<TVDisplayMode>('normal');
 
   const theme = TV_THEMES[config.display.themeId] ?? TV_THEMES['bright-emerald'];
@@ -58,11 +59,28 @@ export function TVDisplayView({ config, syncStatus, onOpenAdmin }: TVDisplayView
   }, [config.display.antiBurnIn]);
 
   useEffect(() => {
+    const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', syncFs);
+    return () => document.removeEventListener('fullscreenchange', syncFs);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'a' || e.key === 'A') {
         e.preventDefault();
         onOpenAdmin();
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullscreen();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -580,13 +598,9 @@ export function TVDisplayView({ config, syncStatus, onOpenAdmin }: TVDisplayView
         />
       )}
 
-      {/* Tombol akses cepat diskret ke Panel Admin (hover / tap / tombol 'A') */}
-      <button
-        type="button"
-        onClick={onOpenAdmin}
-        aria-label="Buka Panel Remote Control Admin (Pintasan: A)"
-        title="Buka Remote Admin (Pintasan keyboard: A)"
-        className={`fixed left-1/2 top-3.5 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-opacity duration-200 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+      {/* Bilah akses cepat diskret untuk Smart TV: Layar Penuh (F) & Remote Admin (A) */}
+      <div
+        className={`fixed left-1/2 top-3.5 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border p-1 backdrop-blur-md transition-opacity duration-200 focus-within:opacity-100 ${
           showQuickBtn ? 'opacity-95' : 'opacity-0 hover:opacity-100'
         }`}
         style={{
@@ -595,9 +609,36 @@ export function TVDisplayView({ config, syncStatus, onOpenAdmin }: TVDisplayView
           color: '#FFFFFF',
         }}
       >
-        <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-        <span className="whitespace-nowrap">Remote Admin (A)</span>
-      </button>
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          aria-label={isFullscreen ? 'Keluar Layar Penuh (F)' : 'Mode Layar Penuh (F)'}
+          title={isFullscreen ? 'Keluar Layar Penuh (Pintasan: F)' : 'Layar Penuh Smart TV (Pintasan: F)'}
+          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        >
+          {isFullscreen ? (
+            <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          <span className="whitespace-nowrap">
+            {isFullscreen ? 'Normal (F)' : 'Layar Penuh (F)'}
+          </span>
+        </button>
+
+        <span className="h-4 w-px bg-white/20" aria-hidden="true" />
+
+        <button
+          type="button"
+          onClick={onOpenAdmin}
+          aria-label="Buka Panel Remote Control Admin (Pintasan: A)"
+          title="Buka Remote Admin (Pintasan keyboard: A)"
+          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        >
+          <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="whitespace-nowrap">Remote Admin (A)</span>
+        </button>
+      </div>
     </div>
   );
 }
