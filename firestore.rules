@@ -152,7 +152,9 @@ service cloud.firestore {
           'slides', 'ticker'
         ])
         && data.schemaVersion is number && data.schemaVersion >= 1 && data.schemaVersion <= 20
-        && data.updatedAt == request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt >= request.time - duration.value(60, 's')
+        && data.updatedAt <= request.time + duration.value(60, 's')
         && isValidId(data.updatedByUid)
         && data.updatedByUid == request.auth.uid
         && isValidIdentity(data.identity)

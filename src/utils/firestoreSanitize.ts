@@ -390,6 +390,9 @@ export function findDisplayRuleViolation(
     return `display.slideDurationSeconds(${String(display.slideDurationSeconds)})`;
   }
   if (!VALID_TICKER_SPEEDS.has(String(display.tickerSpeed))) return 'display.tickerSpeed';
+  for (const bKey of ['antiBurnIn', 'autoDimNight', 'manualDimOverride', 'soundEnabled', 'showQrPairing', 'wakeLockEnabled']) {
+    if (typeof display[bKey] !== 'boolean') return `display.${bKey}`;
+  }
   if (!isStrRange(display.dimStartTime, 4, 8)) return `display.dimStartTime(${String(display.dimStartTime)})`;
   if (!isStrRange(display.dimEndTime, 4, 8)) return `display.dimEndTime(${String(display.dimEndTime)})`;
 

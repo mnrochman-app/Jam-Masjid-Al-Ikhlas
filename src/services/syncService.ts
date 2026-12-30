@@ -267,14 +267,14 @@ class SyncService {
     const { payload, droppedOversizedImages } = buildFirestoreDisplayPayload(config, user.uid);
 
     const docRef = doc(db, 'displays', DEFAULT_DISPLAY_ID);
-    const writeOnce = async () =>
+    const writeOnce = async (updatedAtValue: unknown) =>
       setDoc(docRef, {
         ...payload,
-        updatedAt: serverTimestamp(),
+        updatedAt: updatedAtValue,
       });
 
     try {
-      await writeOnce();
+      await writeOnce(serverTimestamp());
       const now = Date.now();
       this.updateStatus({
         provider: 'firestore',
@@ -294,7 +294,19 @@ class SyncService {
       if (firstCode === 'permission-denied') {
         try {
           await user.getIdToken(true);
-          await writeOnce();
+          try {
+            await writeOnce(serverTimestamp());
+          } catch (secondErr) {
+            const secondCode =
+              secondErr && typeof secondErr === 'object' && 'code' in secondErr
+                ? String((secondErr as { code: unknown }).code)
+                : '';
+            if (secondCode === 'permission-denied') {
+              await writeOnce(Timestamp.now());
+            } else {
+              throw secondErr;
+            }
+          }
           const now = Date.now();
           this.updateStatus({
             provider: 'firestore',

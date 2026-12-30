@@ -6,7 +6,7 @@
 3. **No Public List Scraping**: `/displays/{displayId}` supports `get` by explicit ID (e.g. `masjid-al-ikhlas`), never blanket `list`.
 4. **No Self-Assigned Admin Roles**: Only an existing verified admin can create, update, or delete `/admins/{adminUid}`.
 5. **Strict Schema & Bounds**: Every string field has explicit `.size()` bounds; arrays (`slides`, `ticker`, `identity.contacts`) are capped (`<= 30`, `<= 30`, `<= 15`).
-6. **Temporal Integrity**: `updatedAt` (and `createdAt` on `/admins/{adminUid}`) must equal `request.time`.
+6. **Temporal Integrity**: `updatedAt` on `/displays/{displayId}` must be a `timestamp` within `±60s` of `request.time` (and `createdAt`/`updatedAt` on `/admins/{adminUid}` must equal `request.time`).
 7. **Immutable Identity Fields**: `createdAt` and `uid` on `/admins/{adminUid}` cannot change on update; `updatedByUid` on `/displays/{displayId}` must match `request.auth.uid`.
 8. **No Deletion of Live Signage**: `/displays/{displayId}` forbids `delete` from client SDKs.
 
