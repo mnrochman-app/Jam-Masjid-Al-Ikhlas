@@ -1,8 +1,12 @@
 import {
   Timestamp,
+  collection,
   doc,
   getDoc,
+  getDocs,
+  limit,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   type Unsubscribe,
@@ -10,7 +14,7 @@ import {
 import { DEFAULT_MOSQUE_CONFIG } from '../data/defaultConfig';
 import type { MosqueConfig, SyncConfig, SyncStatus } from '../types/mosque';
 import { mergeWithDefaultConfig } from '../utils/configMerge';
-import { buildFirestoreDisplayPayload } from '../utils/firestoreSanitize';
+import { buildFirestoreDisplayPayload, findDisplayRuleViolation } from '../utils/firestoreSanitize';
 import { safeClone } from '../utils/formatters';
 import {
   DEFAULT_DISPLAY_ID,
@@ -313,9 +317,38 @@ class SyncService {
       if (rawMsg.includes('Quota exceeded')) {
         friendly = 'Kuota harian gratis Firebase Firestore tercapai. Akan reset besok.';
       } else if (rawCode === 'permission-denied' || rawMsg.includes('insufficient permissions')) {
-        const slidesCount = Array.isArray(payload.slides) ? payload.slides.length : 0;
-        const tickerCount = Array.isArray(payload.ticker) ? payload.ticker.length : 0;
-        friendly = `Izin Firestore ditolak (${rawCode || 'permission-denied'}) untuk ${user.email || user.uid} (verified=${String(user.emailVerified)}, slides=${slidesCount}, ticker=${tickerCount}).`;
+        const ruleIssue = findDisplayRuleViolation(payload, DEFAULT_DISPLAY_ID, user.uid);
+        let tokenDiag = 'token=unknown';
+        try {
+          const tokenRes = await user.getIdTokenResult(false);
+          const c = tokenRes.claims;
+          const prov =
+            c.firebase && typeof c.firebase === 'object' && 'sign_in_provider' in c.firebase
+              ? String((c.firebase as { sign_in_provider?: unknown }).sign_in_provider)
+              : 'unknown';
+          tokenDiag = `jwtEmail=${String(c.email ?? 'none')}, jwtVer=${String(c.email_verified ?? 'none')}, prov=${prov}`;
+        } catch {
+          tokenDiag = 'token=err';
+        }
+        let adminRule = 'unknown';
+        try {
+          await getDocs(query(collection(db, 'admins'), limit(1)));
+          adminRule = 'PASS';
+        } catch (probeErr) {
+          const probeCode =
+            probeErr && typeof probeErr === 'object' && 'code' in probeErr
+              ? String((probeErr as { code: unknown }).code)
+              : 'err';
+          adminRule = `FAIL:${probeCode}`;
+        }
+        let docExists = 'unknown';
+        try {
+          const snap = await getDoc(docRef);
+          docExists = String(snap.exists());
+        } catch {
+          docExists = 'err';
+        }
+        friendly = `Izin Firestore ditolak (${rawCode || 'permission-denied'}) [${tokenDiag}, adminRule=${adminRule}, exists=${docExists}, ruleIssue=${ruleIssue ?? 'none'}, uidLen=${user.uid.length}].`;
       } else if (rawCode === 'unavailable' || rawMsg.toLowerCase().includes('offline')) {
         friendly = 'Koneksi ke Firebase Firestore sedang offline/terputus. Periksa internet lalu coba lagi.';
       } else if (rawCode) {

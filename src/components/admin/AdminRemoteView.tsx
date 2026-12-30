@@ -66,7 +66,7 @@ export function AdminRemoteView({
       setToast({ id, text, tone });
       window.setTimeout(() => {
         setToast((prev) => (prev?.id === id ? null : prev));
-      }, tone === 'error' ? 6500 : 3200);
+      }, tone === 'error' ? 15000 : 3200);
     },
     []
   );

@@ -25,13 +25,19 @@ service cloud.firestore {
     }
 
     function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn()
+        && ('email_verified' in request.auth.token)
+        && request.auth.token.email_verified == true;
     }
 
     function isSuperAdmin() {
       return isVerified()
+        && ('email' in request.auth.token)
         && request.auth.token.email is string
-        && request.auth.token.email.lower() == 'mnrochman@gmail.com';
+        && (
+          request.auth.token.email == 'mnrochman@gmail.com'
+          || request.auth.token.email.lower() == 'mnrochman@gmail.com'
+        );
     }
 
     function isAdmin() {

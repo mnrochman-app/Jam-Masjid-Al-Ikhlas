@@ -303,3 +303,126 @@ export function buildFirestoreDisplayPayload(
     },
   };
 }
+
+const VALID_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function isMap(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isStrRange(v: unknown, min: number, max: number): boolean {
+  return typeof v === 'string' && v.length >= min && v.length <= max;
+}
+
+function hasExactKeys(m: Record<string, unknown>, allowed: string[]): boolean {
+  const keys = Object.keys(m);
+  if (keys.length !== allowed.length) return false;
+  return allowed.every((k) => Object.prototype.hasOwnProperty.call(m, k));
+}
+
+/**
+ * Memeriksa seluruh aturan statis isValidDisplayConfig di firestore.rules secara lokal
+ * agar pesan error langsung menyebut bagian payload yang bermasalah (jika ada).
+ */
+export function findDisplayRuleViolation(
+  payload: Record<string, unknown>,
+  displayId: string,
+  authUid: string
+): string | null {
+  if (!VALID_ID_RE.test(displayId)) return `displayId(${displayId})`;
+  if (!VALID_ID_RE.test(authUid)) return `authUid(len=${authUid.length})`;
+
+  const expectedRoot = [
+    'schemaVersion', 'updatedByUid', 'identity',
+    'coordinates', 'offsets', 'durations', 'hijri',
+    'islamicEvents', 'fridayOfficers', 'display', 'override',
+    'slides', 'ticker',
+  ];
+  if (!hasExactKeys(payload, expectedRoot)) {
+    return `rootKeys(${Object.keys(payload).join(',')})`;
+  }
+  const sv = payload.schemaVersion;
+  if (typeof sv !== 'number' || sv < 1 || sv > 20) return `schemaVersion(${String(sv)})`;
+  if (typeof payload.updatedByUid !== 'string' || !VALID_ID_RE.test(payload.updatedByUid) || payload.updatedByUid !== authUid) {
+    return 'updatedByUid';
+  }
+
+  const identity = payload.identity;
+  if (!isMap(identity) || !hasExactKeys(identity, ['name', 'subtitle', 'logoUrl', 'cityLabel', 'contacts'])) {
+    return 'identity.keys';
+  }
+  if (!isStrRange(identity.name, 1, 120)) return 'identity.name';
+  if (!isStrRange(identity.subtitle, 0, 240)) return 'identity.subtitle';
+  if (!isStrRange(identity.logoUrl, 0, 2048)) return 'identity.logoUrl';
+  if (!isStrRange(identity.cityLabel, 0, 80)) return 'identity.cityLabel';
+  if (!Array.isArray(identity.contacts) || identity.contacts.length > 15) return 'identity.contacts';
+  if (identity.contacts.length > 0) {
+    const c0 = identity.contacts[0];
+    if (!isMap(c0) || !hasExactKeys(c0, ['id', 'name', 'phone'])) return 'identity.contacts[0].keys';
+    if (!isStrRange(c0.id, 1, 64) || !isStrRange(c0.name, 0, 100) || !isStrRange(c0.phone, 0, 40)) {
+      return 'identity.contacts[0].fields';
+    }
+  }
+
+  const mapLimits: Array<[string, number]> = [
+    ['coordinates', 10],
+    ['offsets', 12],
+    ['durations', 8],
+    ['hijri', 5],
+    ['islamicEvents', 5],
+    ['fridayOfficers', 8],
+  ];
+  for (const [key, maxKeys] of mapLimits) {
+    const val = payload[key];
+    if (!isMap(val) || Object.keys(val).length > maxKeys) return `${key}(max=${maxKeys})`;
+  }
+
+  const display = payload.display;
+  const displayKeys = [
+    'themeId', 'layoutId', 'slideDurationSeconds', 'tickerSpeed',
+    'antiBurnIn', 'autoDimNight', 'dimStartTime', 'dimEndTime',
+    'manualDimOverride', 'soundEnabled', 'showQrPairing', 'wakeLockEnabled',
+  ];
+  if (!isMap(display) || !hasExactKeys(display, displayKeys)) return 'display.keys';
+  if (!VALID_THEMES.has(String(display.themeId))) return `display.themeId(${String(display.themeId)})`;
+  if (!VALID_LAYOUTS.has(String(display.layoutId))) return `display.layoutId(${String(display.layoutId)})`;
+  if (typeof display.slideDurationSeconds !== 'number' || display.slideDurationSeconds < 5 || display.slideDurationSeconds > 60) {
+    return `display.slideDurationSeconds(${String(display.slideDurationSeconds)})`;
+  }
+  if (!VALID_TICKER_SPEEDS.has(String(display.tickerSpeed))) return 'display.tickerSpeed';
+  if (!isStrRange(display.dimStartTime, 4, 8)) return `display.dimStartTime(${String(display.dimStartTime)})`;
+  if (!isStrRange(display.dimEndTime, 4, 8)) return `display.dimEndTime(${String(display.dimEndTime)})`;
+
+  const ov = payload.override;
+  if (!isMap(ov) || !hasExactKeys(ov, ['mode', 'prayerKey', 'triggeredAt', 'emergencyTitle', 'emergencyMessage'])) {
+    return 'override.keys';
+  }
+  if (!VALID_OVERRIDE_MODES.has(String(ov.mode))) return 'override.mode';
+  if (!VALID_PRAYER_KEYS.has(String(ov.prayerKey))) return 'override.prayerKey';
+  if (typeof ov.triggeredAt !== 'number') return 'override.triggeredAt';
+  if (!isStrRange(ov.emergencyTitle, 0, 140) || !isStrRange(ov.emergencyMessage, 0, 600)) return 'override.text';
+
+  const slides = payload.slides;
+  if (!Array.isArray(slides) || slides.length > 30) return 'slides.len';
+  if (slides.length > 0) {
+    const s0 = slides[0];
+    if (!isMap(s0)) return 'slides[0].type';
+    if (!isStrRange(s0.id, 1, 80)) return 'slides[0].id';
+    if (!VALID_SLIDE_TYPES.has(String(s0.type))) return `slides[0].type(${String(s0.type)})`;
+    if (!isStrRange(s0.title, 1, 180)) return 'slides[0].title';
+    if (typeof s0.active !== 'boolean' || typeof s0.order !== 'number') return 'slides[0].meta';
+  }
+
+  const ticker = payload.ticker;
+  if (!Array.isArray(ticker) || ticker.length > 30) return 'ticker.len';
+  if (ticker.length > 0) {
+    const t0 = ticker[0];
+    if (!isMap(t0) || !hasExactKeys(t0, ['id', 'text', 'active', 'priority'])) return 'ticker[0].keys';
+    if (!isStrRange(t0.id, 1, 80) || !isStrRange(t0.text, 0, 500)) return 'ticker[0].str';
+    if (typeof t0.active !== 'boolean' || (t0.priority !== 'normal' && t0.priority !== 'urgent')) {
+      return 'ticker[0].meta';
+    }
+  }
+
+  return null;
+}
