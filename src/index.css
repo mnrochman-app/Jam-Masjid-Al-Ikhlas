@@ -39,10 +39,6 @@
   animation-iteration-count: infinite;
 }
 
-.animate-marquee:hover {
-  animation-play-state: paused;
-}
-
 /* Subtle breathing opacity for Pre-Adzan warning accent */
 @keyframes soft-pulse-opacity {
   0%,
@@ -76,9 +72,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-marquee,
-  .animate-soft-pulse,
-  .animate-slide-progress {
+  .animate-soft-pulse {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }

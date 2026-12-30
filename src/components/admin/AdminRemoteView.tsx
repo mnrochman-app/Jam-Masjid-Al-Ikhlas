@@ -1,12 +1,17 @@
 import { useCallback, useState } from 'react';
 import {
   CalendarClock,
+  Cloud,
+  CloudOff,
   Images,
+  LogIn,
   MessageSquareText,
   MonitorPlay,
+  Send,
   Settings,
   SlidersHorizontal,
 } from 'lucide-react';
+import { useFirebaseAuth } from '../../context/FirebaseAuthContext';
 import type { AdminTabId, MosqueConfig, SyncStatus } from '../../types/mosque';
 import { AdminPinGate } from './AdminPinGate';
 import { ToastBanner, type ToastMessage } from './AdminUiPrimitives';
@@ -49,8 +54,10 @@ export function AdminRemoteView({
   onResetAll,
   onOpenTv,
 }: AdminRemoteViewProps) {
+  const { user, isAuthorizedAdmin, checkingRole, signingIn, signInWithGoogle } = useFirebaseAuth();
   const [unlocked, setUnlocked] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTabId>('control');
+  const [publishing, setPublishing] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const notify = useCallback(
@@ -126,6 +133,79 @@ export function AdminRemoteView({
           </button>
         </div>
       </header>
+
+      {/* Bilah Status Sinkronisasi Lintas Perangkat */}
+      {config.sync.provider === 'firestore' && (
+        <div
+          className={`border-b ${
+            !user || (!checkingRole && !isAuthorizedAdmin) || !syncStatus.connected
+              ? 'border-amber-400/30 bg-amber-950/55 text-amber-100'
+              : 'border-emerald-400/20 bg-emerald-950/45 text-emerald-100'
+          }`}
+          data-testid="admin-sync-banner"
+        >
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs lg:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+              {!user || (!checkingRole && !isAuthorizedAdmin) || !syncStatus.connected ? (
+                <CloudOff className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              ) : (
+                <Cloud className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+              )}
+              <span className="leading-snug">
+                {!user
+                  ? 'Perubahan hanya tersimpan di perangkat ini. Masuk akun Google Admin DKM agar langsung berubah di TV.'
+                  : checkingRole
+                    ? 'Memeriksa izin akun Admin DKM...'
+                    : !isAuthorizedAdmin
+                      ? `Akun ${user.email || 'ini'} belum terdaftar sebagai Admin DKM (hanya tersimpan lokal).`
+                      : syncStatus.errorMessage
+                        ? syncStatus.errorMessage
+                        : 'Sinkron Cloud Aktif — perubahan otomatis dikirim ke semua layar TV.'}
+              </span>
+            </div>
+
+            {!user ? (
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={() => void signInWithGoogle()}
+                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg bg-[#D4AF37] px-3 text-xs font-semibold text-[#071F1A] hover:bg-[#E5C453] disabled:opacity-60 whitespace-nowrap"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{signingIn ? 'Membuka...' : 'Masuk Google'}</span>
+              </button>
+            ) : isAuthorizedAdmin ? (
+              <button
+                type="button"
+                disabled={publishing}
+                onClick={() => {
+                  setPublishing(true);
+                  void onPushNow()
+                    .then((res) => {
+                      if (res.ok) {
+                        notify(
+                          res.warning === 'oversized-image'
+                            ? 'Terkirim ke TV! Gambar base64 besar dilewati — gunakan URL gambar.'
+                            : 'Perubahan berhasil dikirim ke semua TV!'
+                        );
+                      } else {
+                        notify('Gagal mengirim ke TV. Periksa login & koneksi.', 'error');
+                      }
+                    })
+                    .catch(() => {
+                      notify('Gagal menerbitkan ke Firestore.', 'error');
+                    })
+                    .finally(() => setPublishing(false));
+                }}
+                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60 whitespace-nowrap"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{publishing ? 'Mengirim...' : 'Terbitkan ke TV'}</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       {/* Konten Tab Aktif */}
       <main className="mx-auto max-w-6xl px-4 py-5 lg:px-6 lg:py-6">
