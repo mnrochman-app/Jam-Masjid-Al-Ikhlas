@@ -36,7 +36,7 @@ interface TabSettingsProps {
   onUpdate: (updater: (prev: MosqueConfig) => MosqueConfig) => Promise<void>;
   onReplace: (next: MosqueConfig) => Promise<void>;
   onPullNow: () => Promise<MosqueConfig | null>;
-  onPushNow: () => Promise<{ ok: boolean; warning?: string }>;
+  onPushNow: () => Promise<{ ok: boolean; warning?: string; errorMessage?: string }>;
   onResetAll: () => Promise<MosqueConfig>;
   onNotify: (text: string, tone?: 'success' | 'error' | 'info') => void;
 }
@@ -579,15 +579,19 @@ export function TabSettings({
                               );
                             } else {
                               onNotify(
-                                res.warning === 'unauthorized'
-                                  ? 'Akun ini belum memiliki izin tulis Admin DKM.'
-                                  : 'Masuk akun Google Admin terlebih dahulu.',
+                                res.errorMessage ||
+                                  (res.warning === 'unauthorized'
+                                    ? 'Akun ini belum memiliki izin tulis Admin DKM.'
+                                    : 'Masuk akun Google Admin terlebih dahulu.'),
                                 'error'
                               );
                             }
                           })
-                          .catch(() => {
-                            onNotify('Gagal menerbitkan ke Firestore.', 'error');
+                          .catch((err) => {
+                            onNotify(
+                              err instanceof Error ? err.message : 'Gagal menerbitkan ke Firestore.',
+                              'error'
+                            );
                           })
                           .finally(() => setPublishing(false));
                       }}

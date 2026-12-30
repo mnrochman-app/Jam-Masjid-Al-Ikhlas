@@ -43,7 +43,10 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (nextUser.emailVerified && nextUser.email === SUPER_ADMIN_EMAIL) {
+      if (
+        nextUser.emailVerified &&
+        nextUser.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()
+      ) {
         setIsAuthorizedAdmin(true);
         setCheckingRole(false);
         setAuthReady(true);

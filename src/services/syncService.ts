@@ -217,7 +217,7 @@ class SyncService {
   private async canWriteCurrentUser(): Promise<boolean> {
     const user = auth.currentUser;
     if (!user || !user.emailVerified) return false;
-    if (user.email === SUPER_ADMIN_EMAIL) return true;
+    if (user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) return true;
     const adminPath = `admins/${user.uid}`;
     try {
       const snap = await getDoc(doc(db, 'admins', user.uid));
@@ -231,28 +231,32 @@ class SyncService {
     }
   }
 
-  public async pushToFirestore(config: MosqueConfig): Promise<{ ok: boolean; warning?: string }> {
+  public async pushToFirestore(
+    config: MosqueConfig
+  ): Promise<{ ok: boolean; warning?: string; errorMessage?: string }> {
     const user = auth.currentUser;
     if (!user) {
+      const errorMessage =
+        'Disimpan lokal. Masuk akun Google Admin di menu Sistem untuk menyiarkan ke TV Android.';
       this.updateStatus({
         provider: 'firestore',
         connected: true,
         lastSyncedAt: this.status.lastSyncedAt,
-        errorMessage:
-          'Disimpan lokal. Masuk akun Google Admin di menu Sistem untuk menyiarkan ke TV Android.',
+        errorMessage,
       });
-      return { ok: false, warning: 'not-signed-in' };
+      return { ok: false, warning: 'not-signed-in', errorMessage };
     }
 
     const authorized = await this.canWriteCurrentUser();
     if (!authorized) {
+      const errorMessage = `Akun ${user.email || 'ini'} belum terdaftar sebagai Admin DKM.`;
       this.updateStatus({
         provider: 'firestore',
         connected: false,
         lastSyncedAt: this.status.lastSyncedAt,
-        errorMessage: `Akun ${user.email || 'ini'} belum terdaftar sebagai Admin DKM.`,
+        errorMessage,
       });
-      return { ok: false, warning: 'unauthorized' };
+      return { ok: false, warning: 'unauthorized', errorMessage };
     }
 
     const path = `displays/${DEFAULT_DISPLAY_ID}`;
@@ -274,16 +278,31 @@ class SyncService {
       });
       return { ok: true, warning: droppedOversizedImages ? 'oversized-image' : undefined };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengirim ke Firebase Firestore.';
+      const rawCode =
+        err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      let friendly = rawMsg || 'Gagal mengirim ke Firebase Firestore.';
+      if (rawMsg.includes('Quota exceeded')) {
+        friendly = 'Kuota harian gratis Firebase Firestore tercapai. Akan reset besok.';
+      } else if (rawCode === 'permission-denied' || rawMsg.includes('insufficient permissions')) {
+        friendly = `Izin Firestore ditolak (${rawCode || 'permission-denied'}) untuk ${user.email || user.uid}. Pastikan aturan Firestore sudah aktif & akun terverifikasi.`;
+      } else if (rawCode === 'unavailable' || rawMsg.toLowerCase().includes('offline')) {
+        friendly = 'Koneksi ke Firebase Firestore sedang offline/terputus. Periksa internet lalu coba lagi.';
+      } else if (rawCode) {
+        friendly = `${rawCode}: ${rawMsg}`;
+      }
       this.updateStatus({
         provider: 'firestore',
         connected: false,
         lastSyncedAt: this.status.lastSyncedAt,
-        errorMessage: msg.includes('Quota exceeded')
-          ? 'Kuota harian gratis Firebase Firestore tercapai. Akan reset besok.'
-          : msg,
+        errorMessage: friendly,
       });
-      handleFirestoreError(err, OperationType.WRITE, path);
+      try {
+        handleFirestoreError(err, OperationType.WRITE, path);
+      } catch {
+        // Tetap log penuh ke console lewat handleFirestoreError, kembalikan pesan akurat ke UI
+      }
+      return { ok: false, errorMessage: friendly };
     }
   }
 

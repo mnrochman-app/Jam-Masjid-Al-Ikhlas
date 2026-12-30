@@ -27,7 +27,7 @@ interface AdminRemoteViewProps {
   onUpdate: (updater: (prev: MosqueConfig) => MosqueConfig) => Promise<void>;
   onReplace: (next: MosqueConfig) => Promise<void>;
   onPullNow: () => Promise<MosqueConfig | null>;
-  onPushNow: () => Promise<{ ok: boolean; warning?: string }>;
+  onPushNow: () => Promise<{ ok: boolean; warning?: string; errorMessage?: string }>;
   onResetAll: () => Promise<MosqueConfig>;
   onOpenTv: () => void;
 }
@@ -66,7 +66,7 @@ export function AdminRemoteView({
       setToast({ id, text, tone });
       window.setTimeout(() => {
         setToast((prev) => (prev?.id === id ? null : prev));
-      }, 3200);
+      }, tone === 'error' ? 6500 : 3200);
     },
     []
   );
@@ -189,11 +189,17 @@ export function AdminRemoteView({
                             : 'Perubahan berhasil dikirim ke semua TV!'
                         );
                       } else {
-                        notify('Gagal mengirim ke TV. Periksa login & koneksi.', 'error');
+                        notify(
+                          res.errorMessage || 'Gagal mengirim ke TV. Periksa login & koneksi.',
+                          'error'
+                        );
                       }
                     })
-                    .catch(() => {
-                      notify('Gagal menerbitkan ke Firestore.', 'error');
+                    .catch((err) => {
+                      notify(
+                        err instanceof Error ? err.message : 'Gagal menerbitkan ke Firestore.',
+                        'error'
+                      );
                     })
                     .finally(() => setPublishing(false));
                 }}

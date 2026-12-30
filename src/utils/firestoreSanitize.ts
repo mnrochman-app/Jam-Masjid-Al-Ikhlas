@@ -63,6 +63,15 @@ function clampNum(value: unknown, min: number, max: number, fallback: number): n
   return Math.max(min, Math.min(max, n));
 }
 
+function finiteNum(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function sanitizeTimeHHMM(value: unknown, fallback: string): string {
+  const s = typeof value === 'string' ? value.trim() : '';
+  return /^\d{1,2}:\d{2}$/.test(s) && s.length >= 4 && s.length <= 8 ? s : fallback;
+}
+
 function isOversizedBase64(url: string | undefined): boolean {
   return typeof url === 'string' && url.length > DISPLAY_CONSTRAINTS.maxUrlLen;
 }
@@ -213,38 +222,52 @@ export function buildFirestoreDisplayPayload(
         contacts,
       },
       coordinates: {
-        latitude: config.coordinates.latitude,
-        longitude: config.coordinates.longitude,
-        timezoneOffsetHours: config.coordinates.timezoneOffsetHours,
-        elevationMeters: config.coordinates.elevationMeters,
-        fajrAngle: config.coordinates.fajrAngle,
-        ishaAngle: config.coordinates.ishaAngle,
+        latitude: finiteNum(config.coordinates.latitude, -6.2248),
+        longitude: finiteNum(config.coordinates.longitude, 107.0642),
+        timezoneOffsetHours: finiteNum(config.coordinates.timezoneOffsetHours, 7),
+        elevationMeters: finiteNum(config.coordinates.elevationMeters, 18),
+        fajrAngle: finiteNum(config.coordinates.fajrAngle, 20),
+        ishaAngle: finiteNum(config.coordinates.ishaAngle, 18),
       },
       offsets: {
-        globalIhtiyat: config.offsets.globalIhtiyat,
-        imsak: config.offsets.imsak,
-        subuh: config.offsets.subuh,
-        syuruq: config.offsets.syuruq,
-        dhuha: config.offsets.dhuha,
-        dzuhur: config.offsets.dzuhur,
-        ashar: config.offsets.ashar,
-        maghrib: config.offsets.maghrib,
-        isya: config.offsets.isya,
+        globalIhtiyat: finiteNum(config.offsets.globalIhtiyat, 2),
+        imsak: finiteNum(config.offsets.imsak, 0),
+        subuh: finiteNum(config.offsets.subuh, 0),
+        syuruq: finiteNum(config.offsets.syuruq, 0),
+        dhuha: finiteNum(config.offsets.dhuha, 0),
+        dzuhur: finiteNum(config.offsets.dzuhur, 0),
+        ashar: finiteNum(config.offsets.ashar, 0),
+        maghrib: finiteNum(config.offsets.maghrib, 0),
+        isya: finiteNum(config.offsets.isya, 0),
       },
       durations: {
-        preAdzanMinutes: config.durations.preAdzanMinutes,
-        adzanMinutes: config.durations.adzanMinutes,
-        prayerModeMinutes: config.durations.prayerModeMinutes,
-        iqamahMinutes: { ...config.durations.iqamahMinutes },
+        preAdzanMinutes: finiteNum(config.durations.preAdzanMinutes, 5),
+        adzanMinutes: finiteNum(config.durations.adzanMinutes, 2),
+        prayerModeMinutes: finiteNum(config.durations.prayerModeMinutes, 10),
+        iqamahMinutes: {
+          subuh: finiteNum(config.durations.iqamahMinutes?.subuh, 12),
+          dzuhur: finiteNum(config.durations.iqamahMinutes?.dzuhur, 10),
+          ashar: finiteNum(config.durations.iqamahMinutes?.ashar, 8),
+          maghrib: finiteNum(config.durations.iqamahMinutes?.maghrib, 6),
+          isya: finiteNum(config.durations.iqamahMinutes?.isya, 10),
+        },
       },
       hijri: {
-        adjustmentDays: config.hijri.adjustmentDays,
+        adjustmentDays: finiteNum(config.hijri.adjustmentDays, 0),
         switchAtMaghrib: Boolean(config.hijri.switchAtMaghrib),
       },
       islamicEvents: {
         enabled: Boolean(config.islamicEvents.enabled),
         rotateSeconds: clampNum(config.islamicEvents.rotateSeconds, 4, 60, 8),
-        items: config.islamicEvents.items.slice(0, 12),
+        items: (Array.isArray(config.islamicEvents.items) ? config.islamicEvents.items : [])
+          .slice(0, 12)
+          .map((item, idx) => ({
+            id: clampStr(item?.id || `evt-${idx}`, 80),
+            title: clampStr(item?.title || '', 120),
+            subtitle: clampStr(item?.subtitle || '', 180),
+            targetDate: clampStr(item?.targetDate || '', 20),
+            active: Boolean(item?.active),
+          })),
       },
       fridayOfficers: {
         dateLabel: clampStr(config.fridayOfficers.dateLabel, 100),
@@ -261,8 +284,8 @@ export function buildFirestoreDisplayPayload(
         tickerSpeed: VALID_TICKER_SPEEDS.has(config.display.tickerSpeed) ? config.display.tickerSpeed : 'medium',
         antiBurnIn: Boolean(config.display.antiBurnIn),
         autoDimNight: Boolean(config.display.autoDimNight),
-        dimStartTime: clampStr(config.display.dimStartTime || '22:00', DISPLAY_CONSTRAINTS.maxDimTimeLen),
-        dimEndTime: clampStr(config.display.dimEndTime || '03:30', DISPLAY_CONSTRAINTS.maxDimTimeLen),
+        dimStartTime: sanitizeTimeHHMM(config.display.dimStartTime, '22:00'),
+        dimEndTime: sanitizeTimeHHMM(config.display.dimEndTime, '03:30'),
         manualDimOverride: Boolean(config.display.manualDimOverride),
         soundEnabled: Boolean(config.display.soundEnabled),
         showQrPairing: Boolean(config.display.showQrPairing),
