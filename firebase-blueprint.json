@@ -17,7 +17,7 @@
         "updatedByUid": {
           "type": "string",
           "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "pattern": "^[a-zA-Z0-9_-]+$",
           "description": "Firebase Auth UID of the admin who saved the configuration"
         },
         "identity": {
@@ -90,7 +90,7 @@
         "uid": {
           "type": "string",
           "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "pattern": "^[a-zA-Z0-9_-]+$",
           "description": "Firebase Auth UID of the authorized admin"
         },
         "name": {

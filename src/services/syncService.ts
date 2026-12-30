@@ -262,11 +262,15 @@ class SyncService {
     const path = `displays/${DEFAULT_DISPLAY_ID}`;
     const { payload, droppedOversizedImages } = buildFirestoreDisplayPayload(config, user.uid);
 
-    try {
-      await setDoc(doc(db, 'displays', DEFAULT_DISPLAY_ID), {
+    const docRef = doc(db, 'displays', DEFAULT_DISPLAY_ID);
+    const writeOnce = async () =>
+      setDoc(docRef, {
         ...payload,
         updatedAt: serverTimestamp(),
       });
+
+    try {
+      await writeOnce();
       const now = Date.now();
       this.updateStatus({
         provider: 'firestore',
@@ -277,7 +281,31 @@ class SyncService {
           : null,
       });
       return { ok: true, warning: droppedOversizedImages ? 'oversized-image' : undefined };
-    } catch (err) {
+    } catch (firstErr) {
+      let err: unknown = firstErr;
+      const firstCode =
+        firstErr && typeof firstErr === 'object' && 'code' in firstErr
+          ? String((firstErr as { code: unknown }).code)
+          : '';
+      if (firstCode === 'permission-denied') {
+        try {
+          await user.getIdToken(true);
+          await writeOnce();
+          const now = Date.now();
+          this.updateStatus({
+            provider: 'firestore',
+            connected: true,
+            lastSyncedAt: now,
+            errorMessage: droppedOversizedImages
+              ? 'Gambar base64 besar dilewati untuk sinkronisasi cloud; gunakan URL gambar agar tampil di semua TV.'
+              : null,
+          });
+          return { ok: true, warning: droppedOversizedImages ? 'oversized-image' : undefined };
+        } catch (retryErr) {
+          err = retryErr;
+        }
+      }
+
       const rawCode =
         err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
       const rawMsg = err instanceof Error ? err.message : String(err);
@@ -285,7 +313,9 @@ class SyncService {
       if (rawMsg.includes('Quota exceeded')) {
         friendly = 'Kuota harian gratis Firebase Firestore tercapai. Akan reset besok.';
       } else if (rawCode === 'permission-denied' || rawMsg.includes('insufficient permissions')) {
-        friendly = `Izin Firestore ditolak (${rawCode || 'permission-denied'}) untuk ${user.email || user.uid}. Pastikan aturan Firestore sudah aktif & akun terverifikasi.`;
+        const slidesCount = Array.isArray(payload.slides) ? payload.slides.length : 0;
+        const tickerCount = Array.isArray(payload.ticker) ? payload.ticker.length : 0;
+        friendly = `Izin Firestore ditolak (${rawCode || 'permission-denied'}) untuk ${user.email || user.uid} (verified=${String(user.emailVerified)}, slides=${slidesCount}, ticker=${tickerCount}).`;
       } else if (rawCode === 'unavailable' || rawMsg.toLowerCase().includes('offline')) {
         friendly = 'Koneksi ke Firebase Firestore sedang offline/terputus. Periksa internet lalu coba lagi.';
       } else if (rawCode) {

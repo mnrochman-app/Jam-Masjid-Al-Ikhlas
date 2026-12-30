@@ -9,7 +9,7 @@ service cloud.firestore {
 
     // 2. Reusable hardened primitives
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
     function incoming() {
@@ -29,7 +29,9 @@ service cloud.firestore {
     }
 
     function isSuperAdmin() {
-      return isVerified() && request.auth.token.email == 'mnrochman@gmail.com';
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'mnrochman@gmail.com';
     }
 
     function isAdmin() {
